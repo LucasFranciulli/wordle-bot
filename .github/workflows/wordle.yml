@@ -1,0 +1,46 @@
+name: Wordle leaderboard
+
+on:
+  schedule:
+    # Every day at 15:00 UTC (= 12:00 in Argentina). Cron here is ALWAYS in UTC.
+    # GitHub may start scheduled runs a few minutes late.
+    - cron: "0 15 * * *"
+  workflow_dispatch:  # lets you run it by hand from the Actions tab
+    inputs:
+      mode:
+        description: "auto = daily (+ monthly on the 1st), or force daily / monthly"
+        type: choice
+        options: [auto, daily, monthly]
+        default: auto
+      date:
+        description: "Pretend today is (YYYY-MM-DD). Empty = really today"
+        required: false
+      dry_run:
+        description: "Only print the posts in the log, don't send them"
+        type: boolean
+        default: false
+
+concurrency:
+  group: wordle-leaderboard  # never run two at once (avoids double posts)
+
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: python -m wordlebot.run_once
+        env:
+          DISCORD_TOKEN: ${{ secrets.DISCORD_TOKEN }}
+          WORDLE_CHANNEL_IDS: ${{ vars.WORDLE_CHANNEL_IDS }}
+          RESULTS_CHANNEL_ID: ${{ vars.RESULTS_CHANNEL_ID }}
+          TIMEZONE: ${{ vars.TIMEZONE }}
+          POINTS: ${{ vars.POINTS }}
+          RUN_MODE: ${{ inputs.mode }}
+          RUN_DATE: ${{ inputs.date }}
+          DRY_RUN: ${{ inputs.dry_run }}
